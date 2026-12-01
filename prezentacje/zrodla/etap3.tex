@@ -1,0 +1,245 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,booktabs,array}
+\usepackage{fancyvrb}
+
+% ---------- wygląd (jak w Etapie 2) ----------
+\definecolor{granat}{HTML}{12305A}
+\definecolor{turkus}{HTML}{0E8C8C}
+\definecolor{jasny}{HTML}{EAF4F6}
+\definecolor{szary}{HTML}{4A5563}
+\definecolor{konsola}{HTML}{F4F6F8}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{frametitle}{fg=granat}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamercolor{structure}{fg=turkus}
+\setbeamercolor{wzorbox}{bg=jasny,fg=granat}
+\setbeamertemplate{itemize item}{\color{turkus}$\blacktriangleright$}
+\setbeamertemplate{frametitle}{\vspace{6pt}\insertframetitle\par\vspace{-2pt}{\color{turkus}\rule{2.2cm}{1.2pt}}}
+\setbeamertemplate{footline}{\hfill{\color{szary}\scriptsize Etap 3 -- algorytm MURA \quad \insertframenumber/\inserttotalframenumber}\hspace{10pt}\vspace{6pt}}
+\setlength{\leftmargini}{1.2em}
+\newcommand{\wzor}[1]{\begin{beamercolorbox}[rounded=true,sep=5pt,center,wd=\linewidth]{wzorbox}\large$\displaystyle #1$\end{beamercolorbox}}
+
+\begin{document}
+
+% 1 ---------------------------------------------------------------
+{\setbeamertemplate{footline}{}
+\begin{frame}
+\vspace{10pt}
+{\color{turkus}\small Specjalistyczne technologie w sieciach informatycznych nowej generacji}\par\vspace{10pt}
+{\color{granat}\LARGE\bfseries Gra alokacji przepustowości w~autonomicznych wielodomenowych sieciach SDN\par}\vspace{8pt}
+{\color{turkus}\large Etap 3: implementacja algorytmu MURA i~poszukiwanie równowagi\par}\vspace{22pt}
+{[Nazwisko 1], [Nazwisko 2]\par}\vspace{14pt}
+{\footnotesize\color{szary}Na podstawie: D.~Gąsior, \emph{Nash Equilibrium of Capacity Allocation Game for Autonomic Multi-domain Software Defined Networks}, ISAT 2017\par}
+\end{frame}}
+
+% 2 ---------------------------------------------------------------
+\begin{frame}{Przypomnienie i~idea algorytmu}
+\begin{itemize}\setlength{\itemsep}{6pt}
+\item Każdą domenę sieci zarządza osobny kontroler SDN. Kontroler dzieli przepustowość \textbf{swoich} łączy między przepływy.
+\item Prędkość przepływu = \textbf{najmniejszy} przydział na jego trasie -- więc decyzje domen zależą od siebie.
+\item Szukamy \textbf{równowagi Nasha}: żadnej domenie nie opłaca się samodzielnie zmienić przydziałów.
+\end{itemize}
+\vspace{8pt}
+\noindent{\textbf{\color{turkus}Algorytm MURA} (Algorytm 1 w~artykule) -- idea:}
+\begin{itemize}\setlength{\itemsep}{4pt}
+\item każdy kontroler \textbf{sam} liczy najlepszy podział swoich łączy, bez negocjacji z~innymi,
+\item jeśli inna domena przepuszcza przepływ wolniej, to w~kolejnym kroku nie dajemy mu więcej,
+\item powtarzamy, aż nic się nie zmienia.
+\end{itemize}
+\end{frame}
+
+% 3 ---------------------------------------------------------------
+\begin{frame}{Co liczy jeden kontroler: zadanie domeny}
+\noindent{\small Kontroler domeny $d$ wybiera przydziały $y_r$ dla przepływów, które przechodzą przez jego łącza:}
+\vspace{4pt}
+\wzor{\max_{y}\ \sum_{r\,\in\,\text{domena } d} w_r\,\varphi(y_r)}
+\vspace{-2pt}
+\wzor{\sum_{r\text{ na łączu } l} y_r\le C_l\ \ \text{(każde łącze domeny)}
+\qquad\quad x_{r,\min}\le y_r\le x_{r,\max}}
+\vspace{2pt}
+\begin{itemize}\small\setlength{\itemsep}{3pt}
+\item $y_r$ -- ile dostaje przepływ $r$ \ (ten sam przydział na wszystkich łączach domeny),
+\item $w_r\,\varphi(y_r)$ -- zadowolenie z~prędkości $y_r$ z~priorytetem $w_r$ (jak w~Etapie 2),
+\item $x_{r,\max}$ -- \textbf{górny limit} przepływu: tyle, ile przepuszczają inne domeny; zmienia się w~kolejnych krokach.
+\end{itemize}
+\vspace{3pt}
+{\scriptsize\color{szary}W~artykule jest to wzór (2), „In-domain Capacity Allocation Problem”. Przyjmujemy $\beta_r=1$ (jak w~symulacjach autora) oraz $\tilde{C}_l=C_l$ ($\tilde{C}_l$ nie jest w~artykule zdefiniowane). Zadanie jest wypukłe -- rozwiązuje je biblioteka cvxpy.}
+\end{frame}
+
+% 4 ---------------------------------------------------------------
+\begin{frame}{Algorytm MURA krok po kroku}
+\begin{enumerate}\setlength{\itemsep}{7pt}
+\item \textbf{Start:} limit $x_{r,\max}$ = najmniejsza pojemność łącza na trasie przepływu.
+\item Każda domena \textbf{niezależnie} rozwiązuje swoje zadanie domeny.
+\item Prędkość przepływu = najmniejszy przydział, jaki dostał od domen na trasie.
+\item Dla przepływów przez kilka domen: jeśli prędkość = limit $\Rightarrow$ \textbf{stop}.\\
+W~przeciwnym razie: nowy limit = prędkość, wracamy do kroku 2.
+\end{enumerate}
+\vspace{8pt}
+\noindent{\textbf{\color{turkus}Sprawdzenie wyniku:}} {\small dla każdej domeny liczymy, ile najwięcej mogłaby uzyskać, zmieniając sama swoje przydziały. Jeśli żadna nie zyska $\Rightarrow$ \textbf{równowaga Nasha}.}
+
+\vspace{6pt}
+{\scriptsize\color{szary}Artykuł (Twierdzenie 1) dowodzi, że algorytm zatrzymuje się w~czystej równowadze Nasha. Zamiast dokładnej równości w~warunku stopu stosujemy tolerancję 0,001 Mb/s.}
+\end{frame}
+
+% 5 ---------------------------------------------------------------
+\begin{frame}[fragile]{Kod: jeden plik \texttt{mura.py}}
+\begin{columns}[T]
+\begin{column}{0.56\linewidth}
+\renewcommand{\arraystretch}{1.35}\small
+\begin{tabular}{@{}>{\ttfamily\footnotesize}l >{\raggedright\arraybackslash}p{0.48\linewidth}@{}}
+\toprule
+\normalfont\bfseries funkcja & \bfseries co robi\\
+\midrule
+przyklad\_etap2() & sieć z~Etapu 2\\
+losowa\_siec(seed) & losowa sieć z~parametrami z~artykułu\\
+zadanie\_domeny() & zadanie jednego kontrolera\\
+mura() & algorytm (kroki 1--4)\\
+sprawdz\_rownowage() & test, czy wynik to równowaga\\
+\bottomrule
+\end{tabular}
+
+\vspace{8pt}
+{\footnotesize Python 3 + numpy, cvxpy, networkx.\\ Parametry (N, D, $\alpha$, \dots) na początku pliku.}
+\end{column}
+\begin{column}{0.42\linewidth}
+\small\textbf{\color{turkus}Uruchomienie:}
+\vspace{4pt}
+\begin{Verbatim}[fontsize=\footnotesize,frame=single,rulecolor=\color{turkus}]
+python mura.py
+python mura.py losowy
+python mura.py losowy 67
+\end{Verbatim}
+\vspace{4pt}
+{\footnotesize\begin{itemize}\setlength{\itemsep}{2pt}
+\item bez argumentu: przykład z~Etapu 2
+\item \texttt{losowy}: losowa sieć
+\item liczba: ziarno losowości (ta sama liczba = ta sama sieć)
+\end{itemize}}
+\end{column}
+\end{columns}
+\end{frame}
+
+% 6 ---------------------------------------------------------------
+\begin{frame}[fragile]{Kod: główna pętla algorytmu}
+\begin{Verbatim}[fontsize=\footnotesize,frame=single,rulecolor=\color{turkus}]
+xmax = najmniejsza pojemność na trasie         # krok 1 (start)
+
+for it in range(1, MAX_ITER + 1):
+    x = np.full(len(A), np.inf)
+    for d in range(siec["D"]):
+        y = zadanie_domeny(siec, d, xmax)      # krok 2: każda domena sama
+        f = przeplywy_domeny(siec, d)
+        x[f] = np.minimum(x[f], y[f])          # krok 3: najmniejszy przydział
+
+    roznica = np.max(np.abs(xmax[multi] - x[multi]))
+    if roznica <= EPS:                         # krok 4: stop
+        return x, it
+    xmax[multi] = x[multi]                     #         nowy limit
+\end{Verbatim}
+\vspace{4pt}
+{\small \texttt{multi} -- przepływy przechodzące przez więcej niż jedną domenę. \ \texttt{x} -- prędkości przepływów.}
+\end{frame}
+
+% 7 ---------------------------------------------------------------
+\begin{frame}[fragile]{Wynik: \texttt{python mura.py} \ (przykład z~Etapu 2)}
+\begin{columns}[T]
+\begin{column}{0.64\linewidth}
+\begin{Verbatim}[fontsize=\scriptsize,frame=single,rulecolor=\color{turkus}]
+MURA:
+  iteracja   1: max |x_max - x| =  0.0000   Q = [28.14 12.65]
+  zatrzymanie po 1 iteracjach
+
+  przepływ  międzydomenowy   x_min        x
+         A             tak   10.00      40.00
+         B             nie   10.00      60.00
+
+  domena   Q_d (MURA)   najlepsza odpowiedź   zysk
+       1      28.1410               28.1410   0.0e+00
+       2      12.6491               12.6491   0.0e+00
+  => RÓWNOWAGA NASHA: żadna domena nie zyska na zmianie
+
+Różne starty x_max dla przepływu A:
+  start 40:  A =  40.0, B =  60.0,  dobrobyt SW = 28.141
+  start 30:  A =  30.0, B =  70.0,  dobrobyt SW = 27.688
+  start 20:  A =  20.0, B =  80.0,  dobrobyt SW = 26.833
+  start 10:  A =  10.0, B =  90.0,  dobrobyt SW = 25.298
+\end{Verbatim}
+\end{column}
+\begin{column}{0.34\linewidth}
+\small
+\begin{itemize}\setlength{\itemsep}{5pt}
+\item Łącza: 100 (domena 1) i~40 (domena 2). A idzie przez obie domeny, B tylko przez 1.
+\item Wynik A = 40, B = 60 -- \textbf{taki sam jak policzony ręcznie w~Etapie 2}.
+\item Kolumna „zysk” = 0: żadna domena nie poprawi wypłaty.
+\item Inny start $\Rightarrow$ \textbf{inna równowaga}; najlepszą ($SW=28{,}14$) daje start 40.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% 8 ---------------------------------------------------------------
+\begin{frame}[fragile]{Wynik: \texttt{python mura.py losowy 67}}
+\begin{columns}[T]
+\begin{column}{0.71\linewidth}
+\begin{Verbatim}[fontsize=\scriptsize,frame=single,rulecolor=\color{turkus}]
+Losowa sieć (seed=67): N=8, D=3, L=11, R=23,
+                       w tym 11 międzydomenowych
+MURA:
+iteracja 1: max |x_max - x| = 3643.2057  Q = [2949.89 4715.81 1437.65]
+iteracja 2: max |x_max - x| =    0.0000  Q = [2949.89 4715.81 1437.65]
+  zatrzymanie po 2 iteracjach
+
+  przepływ  międzydomenowy   x_min        x
+         1             nie    1.79     881.81
+         2             nie    7.22      12.46
+         3             tak    1.23     290.49
+       ...  (23 przepływy)
+        13             tak    3.86     202.16
+       ...
+
+  domena   Q_d (MURA)   najlepsza odpowiedź   zysk
+       1    2949.8865             2949.8865   0.0e+00
+       2    4715.8104             4715.8104   0.0e+00
+       3    1437.6539             1437.6539   0.0e+00
+  => RÓWNOWAGA NASHA: żadna domena nie zyska na zmianie
+\end{Verbatim}
+\end{column}
+\begin{column}{0.27\linewidth}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{5pt}
+\item 8 węzłów, 3 domeny, 11 łączy, 23 przepływy.
+\item \textbf{Iteracja 1:} limity startowe są za duże -- domeny dają przepływom różne przydziały.\\
+{\scriptsize Np. przepływ 13: domena 1 daje 287,7, domena 2 tylko 202,2 Mb/s.}
+\item \textbf{Iteracja 2:} domena 1 sama schodzi do 202,2 -- różnica 0 $\Rightarrow$ stop.
+\item Test: zysk 0 dla każdej domeny -- \textbf{równowaga Nasha}.
+\end{itemize}
+\end{column}
+\end{columns}
+{\scriptsize\color{szary}Wyjście skrócone (\dots): tabela ma 23 wiersze.}
+\end{frame}
+
+% 9 ---------------------------------------------------------------
+\begin{frame}{Podsumowanie i~kolejne etapy}
+\begin{itemize}\setlength{\itemsep}{6pt}
+\item Algorytm MURA zaimplementowany zgodnie z~artykułem w~jednym pliku Pythona.
+\item Wynik sprawdzamy testem: czy któraś domena zyskałaby na zmianie.
+\item Przykład z~Etapu 2: wynik zgodny z~obliczeniami ręcznymi; różne starty $\Rightarrow$ różne równowagi.
+\item Losowe sieci: algorytm zatrzymuje się po kilku iteracjach i~zawsze daje równowagę Nasha\\
+{\footnotesize (sprawdzone na 84 losowych sieciach o~parametrach z~artykułu).}
+\end{itemize}
+\vspace{6pt}
+{\small\textbf{\color{turkus}Nasze założenia:}} {\footnotesize start od najmniejszej pojemności na trasie zamiast $\infty$ (dopuszcza to Tw.~1), tolerancja 0,001 Mb/s w~warunku stopu, $\tilde{C}_l=C_l$, minimalne prędkości $x_{r,\min}\sim U(1,10)$ Mb/s i~prosty losowy graf zamiast topologii z~artykułu.}
+
+\vspace{8pt}
+{\color{turkus}\textbf{Etap 4:} narzędzie do rozwiązania globalnego, plan badań.} \quad
+{\color{turkus}\textbf{Etap 5:} wyniki badań, wnioski.}
+
+\vspace{6pt}
+{\scriptsize\color{szary}Źródło: D.~Gąsior, ISAT 2017, AISC 656, Springer 2018, s.~219--228. Kod i~prezentacja przygotowane z~wykorzystaniem AI: [oznaczyć].}
+\end{frame}
+
+\end{document}

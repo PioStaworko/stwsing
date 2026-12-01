@@ -1,0 +1,407 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\IfFileExists{lmodern.sty}{\usepackage{lmodern}}{\usepackage{helvet}}
+\usepackage{amsmath,amssymb,booktabs,array}
+\usepackage{tikz}
+\usetikzlibrary{positioning,shapes.geometric}
+
+% ---------- wygląd ----------
+\definecolor{granat}{HTML}{12305A}
+\definecolor{turkus}{HTML}{0E8C8C}
+\definecolor{jasny}{HTML}{EAF4F6}
+\definecolor{szary}{HTML}{4A5563}
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{frametitle}{fg=granat}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamercolor{structure}{fg=turkus}
+\setbeamercolor{normal text}{fg=black}
+\setbeamercolor{wzorbox}{bg=jasny,fg=granat}
+\setbeamertemplate{itemize item}{\color{turkus}$\blacktriangleright$}
+\setbeamertemplate{frametitle}{\vspace{6pt}\insertframetitle\par\vspace{-2pt}{\color{turkus}\rule{2.2cm}{1.2pt}}}
+\setbeamertemplate{footline}{\hfill{\color{szary}\scriptsize Etap 2 -- model matematyczny i gra \quad \insertframenumber/\inserttotalframenumber}\hspace{10pt}\vspace{6pt}}
+\setlength{\leftmargini}{1.2em}
+
+% ramka ze wzorem
+\newcommand{\wzor}[1]{\begin{beamercolorbox}[rounded=true,sep=5pt,center,wd=\linewidth]{wzorbox}\large$\displaystyle #1$\end{beamercolorbox}}
+% legenda "gdzie:"
+\newenvironment{gdzie}{\small\textbf{\color{turkus}gdzie:}\par\vspace{2pt}\renewcommand{\arraystretch}{1.25}\begin{tabular}{@{}>{$}l<{$}@{\;\;--\;\;}p{0.78\linewidth}@{}}}{\end{tabular}}
+\newcommand{\czytaj}[1]{\par\vspace{4pt}{\small\color{szary}\textbf{Słownie:} #1}}
+
+% ograniczenie: tytuł, wzór, opis
+\newcommand{\ogr}[3]{%
+\textbf{\color{turkus}#1}\par\vspace{3pt}
+\begin{columns}[c]
+\begin{column}{0.50\linewidth}\wzor{#2}\end{column}
+\begin{column}{0.47\linewidth}\small #3\end{column}
+\end{columns}\vspace{5pt}}
+
+% skróty
+\newcommand{\elink}{e^{(link)}_{ld}}
+\newcommand{\ereq}{e^{(req)}_{rd}}
+\newcommand{\xb}[1][r]{\overline{x}_{#1}}
+
+\title{Gra alokacji przepustowości w~autonomicznych wielodomenowych sieciach SDN}
+\subtitle{Etap 2: matematyczne sformułowanie problemu i~gry}
+\author{[Nazwisko 1], [Nazwisko 2]}
+\date{Na podstawie: D.~Gąsior, \emph{Nash Equilibrium of Capacity Allocation Game for Autonomic Multi-domain Software Defined Networks}, ISAT 2017}
+
+\begin{document}
+
+% 1
+{\setbeamertemplate{footline}{}
+\begin{frame}
+\vspace{10pt}
+{\color{turkus}\small Specjalistyczne technologie w sieciach informatycznych nowej generacji}\par\vspace{10pt}
+{\color{granat}\LARGE\bfseries\inserttitle\par}\vspace{8pt}
+{\color{turkus}\large\insertsubtitle\par}\vspace{22pt}
+{\insertauthor\par}\vspace{14pt}
+{\footnotesize\color{szary}\insertdate\par}
+\end{frame}}
+
+% 2
+\begin{frame}{Plan prezentacji}
+\begin{enumerate}\setlength{\itemsep}{5pt}
+\item Przypomnienie problemu
+\item Dane i oznaczenia
+\item Zmienne decyzyjne
+\item Prędkość przepływu i funkcja użyteczności
+\item Kryterium i ograniczenia
+\item Sformułowanie gry: gracze, strategie, wypłaty
+\item Problem 1: równowaga Nasha
+\item Problem 2: rozwiązanie globalne (dobrobyt społeczny)
+\item Cena anarchii i stabilności; przykład liczbowy
+\end{enumerate}
+\end{frame}
+
+% 3
+\begin{frame}{Przypomnienie: o jaki problem chodzi}
+\begin{itemize}\setlength{\itemsep}{7pt}
+\item Sieć składa się z $D$ domen; każdą zarządza \textbf{niezależny kontroler SDN}.
+\item Kontroler dzieli \textbf{przepustowość łączy swojej domeny} między przepływy (transmisje).
+\item Każdy przepływ ma jedną, z góry ustaloną trasę i musi dostać \textbf{minimalną prędkość} (QoS).
+\item Cel kontrolera: jak największa \textbf{łączna użyteczność} (QoE) przepływów przechodzących przez jego domenę.
+\item Prędkość przepływu wynika z przydziałów na \textbf{wszystkich} łączach trasy -- także w~innych domenach.
+\end{itemize}
+\vspace{8pt}
+{\color{turkus}\textbf{Dziś:} to samo zapisane wzorami -- najpierw jako zadanie optymalizacji, potem jako gra.}
+\end{frame}
+
+% 4
+\begin{frame}{Dane: opis sieci}
+{\small Wielkości znane z góry (parametry zadania).}\vspace{4pt}
+
+\renewcommand{\arraystretch}{1.2}\small
+\begin{tabular}{@{}>{$}l<{$}p{0.80\linewidth}@{}}
+\toprule
+D,\ L,\ R & liczba domen, liczba łączy, liczba przepływów (transmisji)\\
+C_l & pojemność łącza $l$ \ ($l=1,2,\dots,L$) -- ile danych łącze przenosi w~jednostce czasu\\
+a_{rl} & element macierzy tras: $a_{rl}=1$, gdy przepływ $r$ przechodzi przez łącze $l$; inaczej $0$\\
+\elink & $=1$, gdy łącze $l$ należy do domeny $d$; inaczej $0$\\
+\ereq & $=1$, gdy przepływ $r$ korzysta z choć jednego łącza domeny $d$; inaczej $0$\\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\wzor{\ereq=\begin{cases}1, & \text{gdy } \sum_{l=1}^{L}\elink\,a_{rl}\ \ge 1\\[2pt] 0, & \text{w przeciwnym razie}\end{cases}}
+\czytaj{liczymy, ile łączy domeny $d$ leży na trasie przepływu $r$; jeśli co najmniej jedno, przepływ „dotyczy” tej domeny.}
+\end{frame}
+
+% 5
+\begin{frame}{Dane: opis przepływów}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}>{$}l<{$}p{0.80\linewidth}@{}}
+\toprule
+x_{r,\min} & minimalna prędkość transmisji przepływu $r$ -- wymaganie QoS\\
+w_r & priorytet przepływu $r$: im większy, tym ważniejszy przepływ\\
+\beta_r\ge 0 & dany współczynnik (waga) przepływu $r$, np.\ $\beta_r=1$ \ lub \ $\beta_r=\bigl(\sum_{l=1}^{L}a_{rl}\bigr)^{-1}$\\
+\alpha\ge 0 & parametr kształtu funkcji użyteczności (wspólny dla wszystkich przepływów)\\
+\bottomrule
+\end{tabular}
+
+\vspace{12pt}
+\begin{itemize}\setlength{\itemsep}{5pt}\small
+\item $\sum_{l}a_{rl}$ to liczba łączy na trasie przepływu $r$, więc druga propozycja $\beta_r$ to „jeden przez długość trasy”.
+\item Zmienne $0/1$ ($a_{rl}$, $\elink$, $\ereq$) działają we wzorach jak przełączniki: włączają lub wyłączają składnik sumy.
+\end{itemize}
+\end{frame}
+
+% 6
+\begin{frame}{Zmienne decyzyjne}
+\wzor{x_{rl}\ \ge 0 \qquad r=1,\dots,R,\quad l=1,\dots,L}
+\czytaj{ile przepustowości łącza $l$ zostaje przydzielone przepływowi $r$.}
+
+\vspace{8pt}
+\begin{gdzie}
+\hat{x}_l=[x_{rl}]_{r=1,\dots,R} & wektor przydziałów na łączu $l$ (dla wszystkich przepływów)\\
+x_d=[\hat{x}_l]_{l:\,\elink=1} & macierz przydziałów domeny $d$ -- \textbf{to wybiera kontroler $d$}\\
+x=[x_d]_{d=1,\dots,D} & przydziały w całej sieci\\
+x_{-d} & macierz $x$ bez części domeny $d$, czyli decyzje pozostałych kontrolerów; $x=[x_d,\,x_{-d}]$
+\end{gdzie}
+
+\vspace{6pt}
+{\small\color{granat}Kontroler $d$ decyduje wyłącznie o~$x_d$. Na $x_{-d}$ nie ma wpływu.}
+\end{frame}
+
+% 7
+\begin{frame}{Prędkość przepływu: decyduje najmniejszy przydział}
+\wzor{\xb=\min_{l:\,a_{rl}=1} x_{rl}}
+
+\begin{gdzie}
+\xb & faktyczna prędkość transmisji przepływu $r$\\
+x_{rl} & przydział dla przepływu $r$ na łączu $l$\\
+l:\,a_{rl}=1 & bierzemy tylko te łącza $l$, które leżą na trasie przepływu $r$\\
+\min & najmniejsza z tych wartości
+\end{gdzie}
+
+\czytaj{prędkość przepływu jest równa najmniejszemu przydziałowi spośród łączy na jego trasie.}
+
+\vspace{6pt}
+{\small\textbf{Przykład:} trasa z trzech łączy, przydziały $50$, $30$ i $80$ $\Rightarrow$ $\xb=\min\{50,30,80\}=30$.}
+
+\vspace{4pt}
+{\small\color{granat}Trasa może prowadzić przez łącza różnych domen, więc $\xb$ zależy od decyzji kilku kontrolerów.}
+\end{frame}
+
+% 8
+\begin{frame}{Funkcja użyteczności: QoE w liczbach}
+\vspace{-4pt}
+\wzor{f(\xb;w_r)=w_r\,\varphi(\xb),\qquad
+\varphi(\xb)=\begin{cases}\dfrac{\xb^{\,1-\alpha}}{1-\alpha}, & \alpha\ge 0,\ \alpha\neq 1\\[6pt] \ln \xb, & \alpha=1\end{cases}}
+\vspace{-2pt}
+\begin{gdzie}
+f(\xb;w_r) & użyteczność przepływu $r$: poziom satysfakcji przy prędkości $\xb$ i~priorytecie $w_r$\\
+\varphi(\xb) & przelicza prędkość na satysfakcję\\
+w_r & priorytet -- mnoży satysfakcję przepływu\\
+\alpha & parametr kształtu funkcji $\varphi$
+\end{gdzie}
+
+\vspace{3pt}
+{\small\textbf{Przykład} dla $\alpha=0{,}5$ (wartość z symulacji w~artykule): $\varphi(x)=x^{0,5}/0{,}5=2\sqrt{x}$,\quad
+$\varphi(25)=10$,\ $\varphi(100)=20$.\\ Czterokrotnie większa prędkość daje tylko dwukrotnie większą użyteczność.}
+\end{frame}
+
+% 9
+\begin{frame}{Kryterium: co maksymalizuje kontroler domeny $d$}
+{\small\textbf{Opisowo:} łączna użyteczność wszystkich przepływów, które przechodzą przez dowolne łącze domeny $d$.}
+\vspace{2pt}
+\wzor{Q_d(x_d,x_{-d})=\sum_{r=1}^{R}\ereq\,\beta_r\,f(\xb;w_r)=\sum_{r=1}^{R}\ereq\,\beta_r\,w_r\,\varphi\Bigl(\min_{l:\,a_{rl}=1}x_{rl}\Bigr)}
+
+\begin{gdzie}
+Q_d(x_d,x_{-d}) & wartość kryterium (wypłata) domeny $d$; zależy od własnych decyzji $x_d$ \textbf{i} cudzych $x_{-d}$\\
+\sum_{r=1}^{R} & sumujemy po wszystkich przepływach\\
+\ereq & zostawia w sumie tylko przepływy przechodzące przez domenę $d$\\
+\beta_r,\ w_r & współczynnik i priorytet przepływu $r$\\
+\varphi(\min\dots) & satysfakcja z faktycznej prędkości $\xb$ przepływu $r$
+\end{gdzie}
+\end{frame}
+
+% 10
+\begin{frame}[t,shrink=6]{Ograniczenia}
+\vspace{4pt}
+\ogr{1. Pojemność łączy}
+{\forall\, l:\ \elink=1 \quad \sum_{r=1}^{R}a_{rl}\,x_{rl}\ \le\ C_l}
+{Dla każdego łącza $l$ domeny $d$: suma przydziałów $x_{rl}$ przepływów korzystających z~łącza ($a_{rl}=1$) nie przekracza jego pojemności $C_l$.}
+\ogr{2. Wymagania QoS}
+{\forall\, r=1,2,\dots,R \quad x_{rl}\ \ge\ x_{r,\min}}
+{Przydział $x_{rl}$ dla przepływu $r$ nie może być mniejszy niż jego minimalna prędkość $x_{r,\min}$.}
+\ogr{Założenie: niezależny mechanizm kontroli dopuszczania}
+{\forall\, l=1,2,\dots,L \quad \sum_{r=1}^{R}a_{rl}\,x_{r,\min}\ \le\ C_l}
+{Minima $x_{r,\min}$ wszystkich przepływów mieszczą się na każdym łączu, więc ograniczenia 1 i~2 da się spełnić jednocześnie.}
+\end{frame}
+
+% 11
+\begin{frame}[t,shrink=8]{Pełne zadanie kontrolera domeny $d$}
+\vspace{5pt}
+\textbf{\color{turkus}Dane:}\quad $R,\ L,\ a_{rl},\ \elink,\ \ereq,\ C_l,\ w_r,\ \beta_r,\ \alpha$
+
+\vspace{3pt}
+\textbf{\color{turkus}Znaleźć:}
+\wzor{x_d^{*}=\arg\max_{x_d}\ Q_d(x_d,x_{-d})}
+\vspace{-2pt}
+\textbf{\color{turkus}Przy ograniczeniach:}
+\wzor{\forall\, l:\ \elink=1\quad \sum_{r=1}^{R}a_{rl}\,x_{rl}\le C_l
+\qquad\qquad \forall\, r=1,\dots,R\quad x_{rl}\ge x_{r,\min}}
+\vspace{-2pt}
+\begin{gdzie}
+x_d^{*} & najlepszy przydział domeny $d$ (rozwiązanie zadania)\\
+\arg\max_{x_d} & ten przydział $x_d$, dla którego $Q_d$ jest największe (wynikiem jest przydział, nie liczba)\\
+x_{-d} & przydziały pozostałych domen; przez nie $D$ takich zadań (po jednym na kontroler) jest ze sobą powiązanych
+\end{gdzie}
+
+\end{frame}
+
+% 12
+\begin{frame}{Sformułowanie gry: Capacity Allocation Game (CAG)}
+{\small Problem jest grą niekooperacyjną: kilku decydentów, każdy z własnym kryterium zależnym od decyzji pozostałych.}
+\vspace{6pt}
+
+\renewcommand{\arraystretch}{1.55}
+\begin{tabular}{@{}>{\leavevmode\bfseries\color{granat}}p{0.23\linewidth}p{0.73\linewidth}@{}}
+\toprule
+Gracze & kontrolery SDN: $d=1,2,\dots,D$ (jeden gracz na domenę)\\
+Strategia gracza $d$ & dopuszczalny przydział przepustowości $x_d$ dla przepływów przechodzących przez domenę $d$, tzn.\ spełniający ograniczenia pojemności i QoS\\
+Profil strategii & macierz przydziałów $x=[x_d,\,x_{-d}]$ -- strategie wszystkich graczy jednocześnie\\
+Wypłata gracza $d$ & $Q_d(x_d,x_{-d})$ -- gracz chce ją \textbf{maksymalizować}\\
+\bottomrule
+\end{tabular}
+
+\vspace{8pt}
+{\small\color{granat}Rozwiązaniem tak postawionego problemu jest \textbf{równowaga gry}.}
+\end{frame}
+
+% 13
+\begin{frame}{Problem 1 (teoriogrowy): znaleźć równowagę Nasha}
+\vspace{-2pt}
+{\small\textbf{\color{turkus}Dane:} gra CAG -- gracze, strategie dopuszczalne, wypłaty $Q_d$.\quad\textbf{\color{turkus}Szukane:} profil $x^{*}$.}
+
+\vspace{4pt}
+{\small Profil strategii $x^{*}=[x_1^{*},\dots,x_D^{*}]$ jest (czystą) równowagą Nasha, gdy:}
+\wzor{\forall\, d=1,\dots,D\quad \forall\, x_d \text{ dopuszczalnej}\qquad Q_d(x_d^{*},x_{-d}^{*})\ \ge\ Q_d(x_d,x_{-d}^{*})}
+
+\begin{gdzie}
+x_d^{*} & strategia gracza $d$ w~równowadze\\
+x_{-d}^{*} & strategie wszystkich pozostałych graczy w~równowadze\\
+x_d & dowolna inna dopuszczalna strategia gracza $d$\\
+Q_d(\cdot,\cdot) & wypłata gracza $d$
+\end{gdzie}
+
+\czytaj{jeśli pozostali trzymają się $x_{-d}^{*}$, żadna inna strategia nie da graczowi $d$ większej wypłaty niż $x_d^{*}$. Inaczej: strategia każdego gracza jest \textbf{najlepszą odpowiedzią} na strategie pozostałych.}
+
+\vspace{4pt}
+{\scriptsize\color{szary}Definicja standardowa (Nash 1951; Nisan i in.\ 2007 -- pozycje [15], [16] artykułu). Artykuł pokazuje, że proponowany algorytm zatrzymuje się w~czystej równowadze Nasha -- Etap~3.}
+\end{frame}
+
+% 13b
+\begin{frame}[t,shrink=5]{Problem 2 (globalny): maksymalizacja dobrobytu społecznego}
+\vspace{2pt}
+{\small \textbf{\color{turkus}Dobrobyt społeczny} -- łączna użyteczność \emph{wszystkich} przepływów w sieci:}
+\wzor{SW(x)\ \triangleq\ \sum_{r=1}^{R} f(\xb;w_r)}
+\vspace{2pt}
+{\small \textbf{\color{turkus}Problem globalny:} znaleźć}
+\wzor{SW^{*}=\max_{x\in\hat{D}_x} SW(x)
+\qquad\text{przy}\qquad
+\begin{cases}\forall\, l=1,\dots,L & \sum_{r=1}^{R}a_{rl}\,x_{rl}\le C_l\\[2pt]
+\forall\, r=1,\dots,R & x_{rl}\ge x_{r,\min}\end{cases}}
+\vspace{-2pt}
+\begin{gdzie}
+\hat{D}_x & zbiór wszystkich dopuszczalnych profili strategii\\
+SW^{*} & największa osiągalna wartość dobrobytu społecznego
+\end{gdzie}
+\end{frame}
+
+% 13c
+\begin{frame}[t]{Dwa problemy obok siebie}
+\vspace{2pt}
+\renewcommand{\arraystretch}{1.5}\small
+\begin{tabular}{@{}>{\leavevmode\bfseries\color{granat}}p{0.17\linewidth}p{0.37\linewidth}p{0.37\linewidth}@{}}
+\toprule
+ & \textbf{\color{turkus}Problem 1: gra} & \textbf{\color{turkus}Problem 2: globalny}\\
+\midrule
+Decyduje & $D$ niezależnych kontrolerów & jeden decydent (cała sieć)\\
+Kryterium & $Q_d$ -- osobne dla każdej domeny; z~wagami $\ereq$, $\beta_r$ & $SW$ -- jedno wspólne; suma po wszystkich przepływach, bez $\ereq$, $\beta_r$\\
+Ograniczenia & łącza domeny $d$ & wszystkie łącza sieci\\
+Rozwiązanie & równowaga Nasha $x^{*}$ & optimum $SW^{*}$\\
+Realizowalne & tak -- bez negocjacji & tylko jako punkt odniesienia\\
+\bottomrule
+\end{tabular}
+
+\vspace{6pt}
+{\small\color{granat}Problem globalny mówi, co \emph{najlepszego} dałoby się osiągnąć. Służy do oceny jakości równowagi -- narzędzie do jego generacji powstanie w~Etapie~4.}
+\end{frame}
+
+% 13d
+\begin{frame}[t]{Jak daleko równowaga jest od optimum: PoA i PoS}
+\vspace{1pt}
+\begin{columns}[T]
+\begin{column}{0.48\linewidth}
+{\small\textbf{\color{turkus}Cena anarchii}}
+\wzor{PoA=\frac{SW^{*}}{\min_{x\in S_{NE}} SW(x)}}
+\vspace{-4pt}
+{\footnotesize Maksymalne pogorszenie dobrobytu: porównuje optimum z~\textbf{najgorszą} równowagą.}
+\end{column}
+\begin{column}{0.48\linewidth}
+{\small\textbf{\color{turkus}Cena stabilności}}
+\wzor{PoS=\frac{SW^{*}}{\max_{x\in S_{NE}} SW(x)}}
+\vspace{-4pt}
+{\footnotesize Minimalne pogorszenie: porównuje optimum z~\textbf{najlepszą} równowagą.}
+\end{column}
+\end{columns}
+\vspace{4pt}
+\begin{gdzie}
+S_{NE} & zbiór wszystkich czystych równowag Nasha rozważanej gry\\
+SW^{*} & optimum globalne (Problem 2)
+\end{gdzie}
+
+\vspace{4pt}
+
+{\footnotesize Obie wielkości są $\ge 1$; wartość $1$ oznacza brak straty.\par\vspace{2pt}
+Uwagi z~artykułu (dla $\alpha\in(0,1)$): \textbf{Uwaga 2} -- w~pewnych przypadkach $PoA$ jest nieograniczona; \textbf{Uwaga 3} -- w~pewnych przypadkach $PoS=1$.}
+\end{frame}
+
+% 14
+\begin{frame}[t]{Przykład liczbowy \normalsize(własny, ilustruje model z artykułu)}
+\vspace{-2pt}
+\begin{columns}[T]
+\begin{column}{0.38\linewidth}
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},
+  w/.style={circle,draw=granat,fill=jasny,minimum size=5.5mm,inner sep=0pt}]
+\node[w] (a) at (0,0) {1};
+\node[w] (b) at (2.1,0) {2};
+\node[w] (c) at (4.2,0) {3};
+\draw[line width=1.4pt,granat] (a) -- node[below=2pt,align=center]{łącze 1\\$C_1=100$} (b);
+\draw[line width=1.4pt,turkus] (b) -- node[below=2pt,align=center]{łącze 2\\$C_2=40$} (c);
+\node[granat] at (1.05,-1.2) {\textbf{Domena 1}};
+\node[turkus] at (3.15,-1.2) {\textbf{Domena 2}};
+\draw[->,thick,red!70!black] (0,1.05) -- node[above=-1pt]{przepływ A} (4.2,1.05);
+\draw[->,thick,orange!80!black] (0,0.55) -- node[above=-1pt]{przepływ B} (2.1,0.55);
+\end{tikzpicture}
+
+\vspace{5pt}
+{\scriptsize A korzysta z łączy 1 i 2, B tylko z~łącza~1.\\[2pt]
+$\alpha=0{,}5\Rightarrow\varphi(x)=2\sqrt{x}$;\ $w_r=\beta_r=1$;\ $x_{r,\min}=10$.\\[2pt]
+Oba przepływy przechodzą przez domenę~1, więc tutaj $Q_1=SW$.}
+\end{column}
+\begin{column}{0.60\linewidth}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+$(x_{A1},x_{B1},x_{A2})$ & $\xb[A]$ & $\xb[B]$ & $Q_2$ & $SW$\\
+\midrule
+$(40,\,60,\,40)$ & 40 & 60 & $12{,}65$ & $\mathbf{28{,}14}$\\
+$(20,\,80,\,20)$ & 20 & 80 & $8{,}94$ & $26{,}83$\\
+\bottomrule
+\end{tabular}
+
+\vspace{5pt}
+\begin{itemize}\setlength{\itemsep}{3pt}
+\item \textbf{Oba profile są równowagami Nasha}: w~każdym z~nich żaden kontroler nie zwiększy swojej wypłaty samodzielną zmianą.
+\item Optimum globalne: $SW^{*}=28{,}14$ (profil pierwszy) -- przydział dla A powyżej $40$ nie zwiększa $\xb[A]$, a~zabiera przepustowość B.
+\item Stąd $PoS=1$, natomiast $PoA\ \ge\ 28{,}14/26{,}83\approx 1{,}05$.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% 15
+\begin{frame}[shrink=8]{Podsumowanie i kolejne etapy}
+\begin{itemize}\setlength{\itemsep}{6pt}
+\item \textbf{Zmienne decyzyjne:} przydziały $x_{rl}\ge 0$; kontroler $d$ wybiera $x_d$.
+\item \textbf{Ograniczenia:} pojemność łączy $\sum_r a_{rl}x_{rl}\le C_l$ oraz minimum QoS $x_{rl}\ge x_{r,\min}$.
+\item \textbf{Kryterium:} $Q_d(x_d,x_{-d})=\sum_r \ereq\,\beta_r\,w_r\,\varphi(\xb)$ \ -- maksymalizowane.
+\item \textbf{Gra (CAG):} gracze = kontrolery SDN, strategie = dopuszczalne przydziały $x_d$, wypłaty = $Q_d$.
+\item \textbf{Problem 1 (gra):} znaleźć równowagę Nasha -- profil, w~którym każda strategia jest najlepszą odpowiedzią.
+\item \textbf{Problem 2 (globalny):} zmaksymalizować dobrobyt społeczny $SW(x)=\sum_r f(\xb;w_r)$ przy ograniczeniach wszystkich łączy; dystans między problemami mierzą $PoA$ i~$PoS$.
+\end{itemize}
+\vspace{6pt}
+{\color{turkus}\textbf{Etap 3:} implementacja algorytmu z~artykułu (MURA) i~poszukiwanie równowagi.\\ \textbf{Etap 4:} narzędzie do generacji rozwiązania globalnego ($SW^{*}$).}
+
+\vspace{10pt}
+{\scriptsize\color{szary}Źródło: D.~Gąsior, \emph{Nash Equilibrium of Capacity Allocation Game for Autonomic Multi-domain Software Defined Networks}, ISAT 2017, AISC 656, Springer 2018, s.~219--228.\\
+Fragmenty przygotowane z wykorzystaniem AI: [oznaczyć].}
+\end{frame}
+
+\end{document}
